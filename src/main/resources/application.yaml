@@ -1,0 +1,99 @@
+spring:
+  application:
+    name: LokerRadar
+
+  # Spring Boot does not read .env by itself; docker compose does. This import
+  # makes both use the same file. [.properties] forces the properties parser.
+  config:
+    import: optional:file:./.env[.properties]
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/lokerradar}
+    username: ${DB_USER:lokerradar}
+    password: ${DB_PASSWORD:}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    locations: classpath:db/migration
+
+  ai:
+    openai:
+      base-url: ${AI_BASE_URL:https://openrouter.ai/api/v1}
+      api-key: ${AI_API_KEY:}
+      chat:
+        options:
+          model: ${AI_CHAT_MODEL:openai/gpt-4o-mini}
+      embedding:
+        options:
+          model: ${AI_EMBEDDING_MODEL:openai/text-embedding-3-small}
+
+server:
+  port: ${SERVER_PORT:8080}
+
+lokerradar:
+  ingest:
+    enabled: ${INGEST_ENABLED:true}
+    interval: ${INGEST_INTERVAL:PT15M}
+    user-agent: ${INGEST_USER_AGENT:LokerRadar/0.1}
+    retry-attempts: 3
+    retry-backoff: PT2S
+  admin:
+    token: ${ADMIN_TOKEN:}
+  profile:
+    headline: ${PROFILE_HEADLINE:}
+    skills: ${PROFILE_SKILLS:}
+    remote-ok: ${PROFILE_REMOTE_OK:true}
+    preferred-locations: ${PROFILE_LOCATIONS:}
+  embedding:
+    model: ${AI_EMBEDDING_MODEL:openai/text-embedding-3-small}
+  telegram:
+    token: ${TELEGRAM_BOT_TOKEN:}
+    chat-id: ${TELEGRAM_CHAT_ID:}
+    api-url: ${TELEGRAM_API_URL:https://api.telegram.org}
+    time-zone: ${NOTIFY_TIME_ZONE:Asia/Jakarta}
+    quiet-from: ${NOTIFY_QUIET_FROM:23:00}
+    quiet-to: ${NOTIFY_QUIET_TO:07:00}
+    webhook:
+      secret: ${TELEGRAM_WEBHOOK_SECRET:}
+  notify:
+    threshold: ${SCORE_THRESHOLD:75}
+    urgent-score: 90
+  pipeline:
+    enabled: ${PIPELINE_ENABLED:true}
+    batch-size: ${PIPELINE_BATCH_SIZE:50}
+    top-k: ${RERANK_TOP_K:20}
+  rerank:
+    enabled: true
+    daily-budget: ${RERANK_DAILY_BUDGET:300}
+    top-k: ${RERANK_TOP_K:20}
+    prompt-version: v1
+    model: ${AI_CHAT_MODEL:openai/gpt-4o-mini}
+  match:
+    min-skill-hits: ${MIN_SKILL_HITS:2}
+    rejected-employment-keywords: intern,internship,werkstudent,part_time,freelance,student,casual
+    prefilter-enabled: true
+  sources:
+    enabled: ${SOURCES_ENABLED:glints}
+  source:
+    glints:
+      url: "${GLINTS_URL:https://glints.com/id/opportunities/jobs/explore?keyword=developer&country=ID&locationId=078b37b2-e791-4739-958e-c29192e5df3e&locationName=Jakarta+Selatan%2C+DKI+Jakarta&lowestLocationLevel=3}"
+    kalibrr:
+      url: ${KALIBRR_URL:https://www.kalibrr.com/home/te/1?search=programmer}
+    remotive:
+      url: ${REMOTIVE_URL:https://remotive.com/api/remote-jobs?limit=50}
+    arbeitnow:
+      url: ${ARBEITNOW_URL:https://www.arbeitnow.com/api/job-board-api}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

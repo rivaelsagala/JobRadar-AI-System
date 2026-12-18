@@ -1,0 +1,13 @@
+# Keep the build context small and never ship local secrets or state.
+.git
+.gitignore
+.idea
+.vscode
+.openclaw
+.env
+.env.*
+!.env.example
+target/
+docs/
+*.md
+HELP.md
