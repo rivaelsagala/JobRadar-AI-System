@@ -5,7 +5,9 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /build
 
 COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
+# Git on Windows drops the exec bit; force it so a fresh clone builds everywhere.
+COPY --chmod=0755 mvnw .
+COPY pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
 
 COPY src/ src/
