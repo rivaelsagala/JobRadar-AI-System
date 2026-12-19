@@ -37,7 +37,9 @@ class TelegramBotClient implements TelegramClient {
         body.put("chat_id", chatId);
         body.put("text", text);
         body.put("parse_mode", "HTML");
-        body.put("reply_markup", inlineKeyboardJson);
+        if (inlineKeyboardJson != null && !inlineKeyboardJson.isBlank() && !inlineKeyboardJson.trim().equals("{}")) {
+            body.put("reply_markup", inlineKeyboardJson);
+        }
 
         JsonNode response = client.post()
                 .uri("/sendMessage")

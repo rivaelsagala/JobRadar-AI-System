@@ -63,6 +63,8 @@ lokerradar:
     quiet-to: ${NOTIFY_QUIET_TO:07:00}
     webhook:
       secret: ${TELEGRAM_WEBHOOK_SECRET:}
+  heartbeat:
+    enabled: ${HEARTBEAT_ENABLED:true}
   notify:
     threshold: ${SCORE_THRESHOLD:75}
     urgent-score: 90

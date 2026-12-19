@@ -5,6 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.agentai.lokerradar.common.config.IngestProperties;
 import com.agentai.lokerradar.common.config.SourceSelectionProperties;
 import com.agentai.lokerradar.match.PipelineProperties;
+import com.agentai.lokerradar.notify.Heartbeat;
+import com.agentai.lokerradar.notify.HeartbeatProperties;
+import com.agentai.lokerradar.notify.QuietHours;
+import com.agentai.lokerradar.notify.TelegramClient;
+import com.agentai.lokerradar.notify.TelegramProperties;
 import com.agentai.lokerradar.match.PipelineStats;
 import com.agentai.lokerradar.source.JobSource;
 import com.agentai.lokerradar.source.RawJob;
@@ -12,6 +17,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,13 +56,53 @@ class IngestSchedulerTest {
         assertThat(postings.saved).hasSize(2);
     }
 
+    @Test
+    void sendsHeartbeatWhenNoNewPostingsWereFound() {
+        List<String> sent = new ArrayList<>();
+        IngestScheduler scheduler = scheduler(true, true, sent, source("glints", "https://x.test/a"));
+        postings.seenUrls.add("https://x.test/a");
+
+        scheduler.poll();
+
+        assertThat(runs.rows).hasSize(1);
+        assertThat(postings.saved).isEmpty();
+        assertThat(sent).hasSize(1);
+        assertThat(sent.getFirst()).contains("Tidak ada lowongan baru").contains("glints");
+    }
+
     private IngestScheduler scheduler(boolean enabled, JobSource... sources) {
+        return scheduler(enabled, false, new ArrayList<>(), sources);
+    }
+
+    private IngestScheduler scheduler(
+            boolean enabled, boolean heartbeatEnabled, List<String> sentMessages, JobSource... sources) {
         IngestProperties properties =
                 new IngestProperties(enabled, Duration.ofMinutes(15), "LokerRadar/test", 3, Duration.ZERO);
+        TelegramProperties telegram = new TelegramProperties(
+                "token", "chat", "https://telegram.test", "Asia/Jakarta",
+                LocalTime.of(23, 0), LocalTime.of(7, 0));
+        Heartbeat heartbeat = new Heartbeat(
+                new TelegramClient() {
+                    @Override
+                    public long sendMessage(String chatId, String text, String inlineKeyboardJson) {
+                        sentMessages.add(text);
+                        return 1L;
+                    }
+
+                    @Override
+                    public void answerCallbackQuery(String callbackQueryId, String text) {
+                        // unused
+                    }
+                },
+                telegram,
+                new QuietHours(ZoneId.of("Asia/Jakarta"), LocalTime.of(23, 0), LocalTime.of(7, 0)),
+                new HeartbeatProperties(heartbeatEnabled),
+                Clock.fixed(NOW, ZoneOffset.UTC));
         return new IngestScheduler(service, properties, List.of(sources),
                 () -> new PipelineStats(0, 0, 0, 0, 0, 0, 0),
                 new PipelineProperties(false, 50, 20),
-                new SourceSelectionProperties(List.of()));
+                new SourceSelectionProperties(List.of()),
+                heartbeat);
     }
 
     private static JobSource source(String name, String url) {

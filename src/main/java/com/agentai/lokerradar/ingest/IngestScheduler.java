@@ -3,8 +3,10 @@ package com.agentai.lokerradar.ingest;
 import com.agentai.lokerradar.common.config.IngestProperties;
 import com.agentai.lokerradar.common.config.SourceSelectionProperties;
 import com.agentai.lokerradar.match.Pipeline;
+import com.agentai.lokerradar.notify.Heartbeat;
 import com.agentai.lokerradar.match.PipelineProperties;
 import com.agentai.lokerradar.source.JobSource;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -22,6 +24,7 @@ public class IngestScheduler {
     private final List<JobSource> sources;
     private final Pipeline pipeline;
     private final PipelineProperties pipelineProperties;
+    private final Heartbeat heartbeat;
 
     public IngestScheduler(
             IngestService ingestService,
@@ -29,12 +32,14 @@ public class IngestScheduler {
             List<JobSource> sources,
             Pipeline pipeline,
             PipelineProperties pipelineProperties,
-            SourceSelectionProperties selection) {
+            SourceSelectionProperties selection,
+            Heartbeat heartbeat) {
         this.ingestService = ingestService;
         this.properties = properties;
         this.sources = sources.stream().filter(source -> selection.allows(source.name())).toList();
         this.pipeline = pipeline;
         this.pipelineProperties = pipelineProperties;
+        this.heartbeat = heartbeat;
     }
 
     @Scheduled(fixedDelayString = "${lokerradar.ingest.interval:PT15M}")
@@ -42,12 +47,14 @@ public class IngestScheduler {
         if (!properties.enabled()) {
             return;
         }
+        List<IngestSummary> summaries = new ArrayList<>();
         for (JobSource source : sources) {
-            ingestService.run(source);
+            summaries.add(ingestService.run(source));
         }
 
         if (pipelineProperties.enabled()) {
             pipeline.run();
         }
+        heartbeat.reportIfNothingNew(summaries);
     }
 }
